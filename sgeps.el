@@ -56,6 +56,10 @@
 ;;; History:
 ;;
 
+;;; TODO:
+;; - fix delete entry feature
+;; - test add and edit features
+
 ;;; Code:
 
 (defvar sgeps-config-file "~/.config/sgeps.conf" "The sgeps configuration file")
