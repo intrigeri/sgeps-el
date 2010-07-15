@@ -57,8 +57,8 @@
 ;;
 
 ;;; TODO:
-;; - fix delete entry feature
-;; - test add and edit features
+;; - fix features: delete entry, edit entry
+;; - test features: add
 
 ;;; Code:
 
