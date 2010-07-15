@@ -67,9 +67,6 @@
 (defvar sgeps-use-ido-completion
   (fboundp 'ido-completing-read) "Whether to use ido completion")
 
-(defvar sgeps-use-long-listing nil "Display comments for the sgeps entries.
-This means that sgeps -l is used to get the database entries.")
-
 ;; taken from DVC.el
 (defsubst sgeps-face-add (str face &optional keymap menu help)
   "Add to string STR the face FACE.
@@ -219,9 +216,7 @@ The following keys are defined:
       (pop-to-buffer "*sgeps-list*")
     (let ((database-file-name (sgeps-current-database-name)))
       (if (file-exists-p database-file-name)
-          (if sgeps-use-long-listing
-              (sgeps-run 'list "-l" "-f" database-file-name)
-            (sgeps-run 'list "-f" database-file-name))
+	  (sgeps-run 'list "-f" database-file-name)
         (when (yes-or-no-p (format "sgeps database %s does not exist - create it? " database-file-name))
           (sgeps-createdb)
           (with-current-buffer (get-buffer "*sgeps*")
@@ -251,13 +246,7 @@ The following keys are defined:
       (re-search-backward "^$")
       (forward-line 1)
       (while (< (point) (- (point-max) 2))
-        (if sgeps-use-long-listing
-            (progn
-              (when (looking-at "^\\(.+\\)  -  \\(.+\\)")
-                (add-to-list 'pwlist (list (match-string 1) (match-string 2))))
-              (when (looking-at "^> \\(.+\\)")
-                (setcar pwlist (append (car pwlist) (list (match-string 1))))))
-          (add-to-list 'pwlist (list (buffer-substring-no-properties (line-beginning-position) (line-end-position)) nil)))
+	(add-to-list 'pwlist (list (buffer-substring-no-properties (line-beginning-position) (line-end-position)) nil))
         (forward-line 1)))
     (pop-to-buffer "*sgeps-list*")
     (let ((buffer-read-only nil))
@@ -280,7 +269,6 @@ The following keys are defined:
   (define-key sgeps-list-mode-map [?p] 'sgeps-previous)
   (define-key sgeps-list-mode-map [?j] 'sgeps-jump)
   (define-key sgeps-list-mode-map [?g] 'sgeps)
-  (define-key sgeps-list-mode-map [?l] 'sgeps-toggle-use-long-listing)
   (define-key sgeps-list-mode-map [?a] 'sgeps-add-entry)
   (define-key sgeps-list-mode-map [?e] 'sgeps-edit-entry)
   (define-key sgeps-list-mode-map [(control ?d)] 'sgeps-delete-entry)
@@ -378,12 +366,6 @@ The following keys are defined:
     (when (yes-or-no-p (format "Delete sgeps entry for %s? " (car info)))
       (sgeps-run 'delete "-f" (sgeps-current-database-name) "--delete" (car info)))))
 
-(defun sgeps-toggle-use-long-listing ()
-  "Toggle listing of the comments for the sgeps database entries."
-  (interactive)
-  (setq sgeps-use-long-listing (not sgeps-use-long-listing))
-  (sgeps t))
-
 (defun sgeps-select-bookmark-name (prompt)
   (save-excursion
     (unless (get-buffer "*sgeps-list*")
@@ -446,9 +428,9 @@ The following keys are defined:
           (bmk-group-name)
           (bmk-name))
       (when get-user-name
-        (add-to-list 'args "-u" t))
+        (add-to-list 'args "--login" t))
       (when get-passwd
-        (add-to-list 'args "-p" t))
+        (add-to-list 'args "--password" t))
       (when get-notes
         (add-to-list 'args "-l" t))
       (setq args (append args (list "-E" "-f" (sgeps-current-database-name) bmk-full-name)))
