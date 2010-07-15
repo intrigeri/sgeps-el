@@ -190,7 +190,7 @@ The following keys are defined:
            (not (string= (buffer-name) "*sgeps-list*"))
            (get-buffer "*sgeps-list*"))
       (pop-to-buffer "*sgeps-list*")
-    (sgeps-run 'list "--config" sgeps-config-file)
+    (sgeps-run 'list "--list" "--config" sgeps-config-file)
     ))
 
 (defun sgeps-insert-password-entry (entry)
@@ -307,17 +307,17 @@ The following keys are defined:
 (defun sgeps-copy-user-name ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-passwd "-u" "--config" sgeps-config-file (car info))))
+    (sgeps-run 'copy-passwd "--copy" "--login" "--config" sgeps-config-file (car info))))
 
 (defun sgeps-copy-password ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-passwd "-p" "--config" sgeps-config-file (car info))))
+    (sgeps-run 'copy-passwd "--copy" "--password" "--config" sgeps-config-file (car info))))
 
 (defun sgeps-copy-user-name-and-password ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-user-and-passwd "-u" "-p" "--config" sgeps-config-file (car info))))
+    (sgeps-run 'copy-user-and-passwd "--copy" "--config" sgeps-config-file (car info))))
 
 ;;;###autoload
 (defun sgeps-add-entry (name)
@@ -402,7 +402,7 @@ The following keys are defined:
         (add-to-list 'args "--password" t))
       (when get-notes
         (add-to-list 'args "-l" t))
-      (setq args (append args (list "-E" "--config" sgeps-config-file bmk-full-name)))
+      (setq args (append args (list "--config" sgeps-config-file bmk-full-name)))
       (apply 'sgeps-run args)
       (while sgeps-running-command
         (sit-for 0.1))
