@@ -140,7 +140,6 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
     (delete-region (point-min) (point-max)))
   (let ((process (apply 'start-process "sgeps" "*sgeps*" sgeps-program args)))
     (setq sgeps-running-command cmd)
-    (setq sgeps-number-of-passwd-retrys 0)
     (set-process-filter process 'sgeps-process-filter)
     (set-process-sentinel process 'sgeps-process-sentinel)))
 
@@ -423,13 +422,6 @@ The following keys are defined:
         (kill-buffer "*sgeps*")
         ;;(message "bmk-group: %s bmk-name: %s username: %s passwd: %s notes: %s" bmk-group-name bmk-name username passwd notes)
         (list bmk-group-name bmk-name username passwd notes)))))
-;;sgeps -E -u -p -l my-entry
-;;Going to print login and password to stdout
-;;WARNING: sgeps unable to use secure ram (need to be setuid root)
-;;Enter passphrase for /home/srei/.sgeps.dat:
-;;username for my-entry: user
-;;password for my-entry: my-secret-pwd
-;;> my funny comments
 
 (defun sgeps-info-current-item ()
   (interactive)
