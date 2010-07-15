@@ -326,12 +326,12 @@ The following keys are defined:
 ;;;###autoload
 (defun sgeps-add-entry (name)
   (interactive "ssgeps add bookmark name: ")
-  (sgeps-run 'add "--config" sgeps-config-file "--add" name))
+  (sgeps-run 'add "--config" sgeps-config-file "--add" "--batch" name))
 
 (defun sgeps-edit-entry ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'edit "--config" sgeps-config-file "--edit" (car info))))
+    (sgeps-run 'edit "--config" sgeps-config-file "--add" "--batch" "--overwrite" (car info))))
 
 (defun sgeps-delete-entry ()
   (interactive)
