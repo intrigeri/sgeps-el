@@ -1,15 +1,20 @@
-;;; pwsafe.el --- emacs interface to pwsafe
+;;; sgeps.el --- emacs interface to sgeps
 
-;; Copyright (C) 2006-2009 by Stefan Reichoer
+;; Adapted from pwsafe.el
 
-;; Author: Stefan Reichoer, <stefan@xsteve.at>
+;; Copyright (C) 2006-2009 by Stefan Reichoer <stefan@xsteve.at>
+;; Copyright (C) 2010 by Ben Voui <intrigeri@boum.org>
 
-;; pwsafe.el is free software; you can redistribute it and/or modify
+;; pwsafe.el author: Stefan Reichoer, <stefan@xsteve.at>
+
+;; Author: Ben Voui, <intrigeri@boum.org>
+
+;; sgeps.el is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
 ;; the Free Software Foundation; either version 2, or (at your option)
 ;; any later version.
 
-;; pwsafe.el is distributed in the hope that it will be useful,
+;; sgeps.el is distributed in the hope that it will be useful,
 ;; but WITHOUT ANY WARRANTY; without even the implied warranty of
 ;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 ;; GNU General Public License for more details.
@@ -21,23 +26,18 @@
 
 ;;; Commentary:
 
-;; pwsafe.el provides an Emacs interface for pwsafe:
-;; http://nsd.dyndns.org/pwsafe, http://passwordsafe.sourceforge.net
-;; On a debian or ubuntu system, just use: apt-get install pwsafe
-;; to install pwsafe
-
-;; The latest version of pwsafe.el can be found at:
-;; http://www.xsteve.at/prg/emacs/
+;; The latest version of sgeps.el can be found at:
+;; FIXME
 
 ;; Usage:
 ;; put the following in your .emacs:
-;; (require 'pwsafe)
-;; Then run M-x pwsafe
+;; (require 'sgeps)
+;; Then run M-x sgeps
 ;; - if the password database file does not yet exist it will be created now
 ;; - otherwise a list of nicknames for your stored passwords is shown
 
 ;; Important commands:
-;; a: Add a new entry to the pwsafe database (see: pwsafe-primary-database)
+;; a: Add a new entry to the sgeps database (see: sgeps-primary-database)
 
 ;; U: copy the user name for the entry at point
 ;; P: copy the password for the entry at point
@@ -51,69 +51,64 @@
 ;; (when (require 'ido "ido" t)
 ;;   (ido-mode 'buffer))
 
-;; It is also possible to feed passwords from the pwsafe database
+;; It is also possible to feed passwords from the sgeps database
 ;; when emacs asks for a password. This is done by advising the read-password function
-;; See the documentation for the variable pwsafe-feed-read-passwd-rules for details
+;; See the documentation for the variable sgeps-feed-read-passwd-rules for details
 
 ;; I am very interested in feedback about the usability and about
 ;; security concerns for this package
-
-;; Before using pwsafe.el, I used a simple unencrypted text file
-;; for my passwords. So this package enhances the security for my use case.
 
 ;;; History:
 ;;
 
 ;;; Code:
 
-(defvar pwsafe-primary-database "~/.pwsafe.dat" "The primary database used for pwsafe")
+(defvar sgeps-primary-database "~/.sgeps.dat" "The primary database used for sgeps")
 
 (when (fboundp 'defvaralias)
-  (defvaralias 'pwsafe-database 'pwsafe-primary-database)) ;; compatibility alias
+  (defvaralias 'sgeps-database 'sgeps-primary-database)) ;; compatibility alias
 
-(defvar pwsafe-secondary-databases nil "A list of file names for additional pwsafe databases") ;; not yet used...
-
-(defvar pwsafe-use-ido-completion
+(defvar sgeps-use-ido-completion
   (fboundp 'ido-completing-read) "Whether to use ido completion")
 
-(defvar pwsafe-keep-passwd nil "Whether to keep the passwd cached
+(defvar sgeps-keep-passwd nil "Whether to keep the passwd cached
 
 When nil, don't cache the passwd
 When a number: cache the passwd for the given number of seconds
 Otherwise cache the passwd for ever")
 
-(defvar pwsafe-use-long-listing nil "Display comments for the pwsafe entries.
-This means that pwsafe -l is used to get the database entries.")
+(defvar sgeps-use-long-listing nil "Display comments for the sgeps entries.
+This means that sgeps -l is used to get the database entries.")
 
-(defvar pwsafe-feed-read-passwd-rules nil
-  "An alist that allows to feed read-passwd calls with passwords from pwsafe.
+(defvar sgeps-feed-read-passwd-rules nil
+  "An alist that allows to feed read-passwd calls with passwords from sgeps.
 
- Some examples for pwsafe-feed-read-passwd-rules
+ Some examples for sgeps-feed-read-passwd-rules
  ((\"caller1\" . \"bmk-name\")    ;; Use bmk-name
-  (\"caller2\" . nil)             ;; call read-passwd, don't use pwsafe
+  (\"caller2\" . nil)             ;; call read-passwd, don't use sgeps
   (\"caller3\" . some-function)   ;; call function with two parameters
                                   ;; (the caller and the prompt, for an example see:
-                                  ;; `pwsafe-read-passwd-select-bookmark-callback'
+                                  ;; `sgeps-read-passwd-select-bookmark-callback'
   (t . some-function))            ;; matches always and calls the some-function
 
-Use M-x `pwsafe-identify-next-read-passwd-caller' to find out the needed caller functions above.
+Use M-x `sgeps-identify-next-read-passwd-caller' to find out the needed caller functions above.
 ")
 
-(defvar pwsafe-verbose-read-passwd-advice t
+(defvar sgeps-verbose-read-passwd-advice t
   "Whether the read-passwd advice should display the caller in the *Messages* buffer")
 
 ;; internal variables
-(defvar pwsafe-password-prompt-regexp
+(defvar sgeps-password-prompt-regexp
   "[Pp]ass\\(word\\|phrase\\).*:\\s *\\'"
-  "*Regexp matching prompts for passwords for pwsafe.")
+  "*Regexp matching prompts for passwords for sgeps.")
 
-(defvar pwsafe-number-of-passwd-retrys nil)
+(defvar sgeps-number-of-passwd-retrys nil)
 
-(defvar pwsafe-keep-passwd-timer nil)
-(defvar pwsafe-cached-passwd nil)
+(defvar sgeps-keep-passwd-timer nil)
+(defvar sgeps-cached-passwd nil)
 
 ;; taken from DVC.el
-(defsubst pwsafe-face-add (str face &optional keymap menu help)
+(defsubst sgeps-face-add (str face &optional keymap menu help)
   "Add to string STR the face FACE.
 Optionally, also add the text properties KEYMAP, MENU and HELP.
 
@@ -140,62 +135,62 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
                                                  keymap ,keymap
                                                  help-echo ,long-help))
                                 ,@(when menu
-                                    `(,pwsafe-cmenu ,menu))
+                                    `(,sgeps-cmenu ,menu))
                                 )
                          strcpy)
     strcpy))
 
-(defun pwsafe-clear-passwd-cache ()
-  "Clear the cached passwd in `pwsafe-cached-passwd'."
+(defun sgeps-clear-passwd-cache ()
+  "Clear the cached passwd in `sgeps-cached-passwd'."
   (interactive)
   (when (interactive-p)
-    (message (if pwsafe-cached-passwd "Cleared the cached pwsafe password" "pwsafe password not cached")))
-  (setq pwsafe-cached-passwd nil))
+    (message (if sgeps-cached-passwd "Cleared the cached sgeps password" "sgeps password not cached")))
+  (setq sgeps-cached-passwd nil))
 
-(defun pwsafe-read-passwd (prompt)
-  (when pwsafe-cached-passwd
-    (message "pwsafe: Using cached passwd"))
-  (let ((passwd (or pwsafe-cached-passwd (read-passwd prompt))))
-    (when pwsafe-keep-passwd
-      (setq pwsafe-cached-passwd passwd)
-      (when (numberp pwsafe-keep-passwd)
-        (when (timerp pwsafe-keep-passwd-timer)
-          (cancel-timer pwsafe-keep-passwd-timer))
-        (setq pwsafe-keep-passwd-timer (run-with-timer pwsafe-keep-passwd nil 'pwsafe-clear-passwd-cache))))
+(defun sgeps-read-passwd (prompt)
+  (when sgeps-cached-passwd
+    (message "sgeps: Using cached passwd"))
+  (let ((passwd (or sgeps-cached-passwd (read-passwd prompt))))
+    (when sgeps-keep-passwd
+      (setq sgeps-cached-passwd passwd)
+      (when (numberp sgeps-keep-passwd)
+        (when (timerp sgeps-keep-passwd-timer)
+          (cancel-timer sgeps-keep-passwd-timer))
+        (setq sgeps-keep-passwd-timer (run-with-timer sgeps-keep-passwd nil 'sgeps-clear-passwd-cache))))
     passwd))
 
-(defun pwsafe-process-filter (proc string)
+(defun sgeps-process-filter (proc string)
   (with-current-buffer (process-buffer proc)
-    (if (string-match pwsafe-password-prompt-regexp string)
+    (if (string-match sgeps-password-prompt-regexp string)
         (progn (string-match "^\\([^\n]+\\)\n*\\'" string)
                ;;(message "pwd prompt: '%s'" string)
-               (setq pwsafe-number-of-passwd-retrys (+ pwsafe-number-of-passwd-retrys 1))
-               (when (> pwsafe-number-of-passwd-retrys 1)
-                 (pwsafe-clear-passwd-cache))
-               (if (<= pwsafe-number-of-passwd-retrys 3)
-                   (let ((passwd (pwsafe-read-passwd (match-string 1 string))))
+               (setq sgeps-number-of-passwd-retrys (+ sgeps-number-of-passwd-retrys 1))
+               (when (> sgeps-number-of-passwd-retrys 1)
+                 (sgeps-clear-passwd-cache))
+               (if (<= sgeps-number-of-passwd-retrys 3)
+                   (let ((passwd (sgeps-read-passwd (match-string 1 string))))
                      (process-send-string proc (concat passwd "\n")))
                  (kill-process proc)
                  (sit-for 0.3)
-                 (message "Entered a wrong password 3 times - pwsafe aborted.")))
+                 (message "Entered a wrong password 3 times - sgeps aborted.")))
       (insert string)
-      (cond ((member pwsafe-running-command '(copy-passwd copy-user-and-passwd))
+      (cond ((member sgeps-running-command '(copy-passwd copy-user-and-passwd))
              (dolist (line (split-string string "\n"))
                (when (string-match "\\(You are ready to paste\\|Sending \\(username\\|password\\) for\\)" line)
-                 (message (format "pwsafe: %s" line)))))
-            ((eq pwsafe-running-command 'add)
-                                        ;(message "  pwsafe-process-filter: %s" string)
+                 (message (format "sgeps: %s" line)))))
+            ((eq sgeps-running-command 'add)
+                                        ;(message "  sgeps-process-filter: %s" string)
              (dolist (line (split-string string "\n"))
                (when (string-match "^\\(group \\[<none>\\]\\|username\\|notes\\): " line)
-                 (let ((answer (read-string (concat "pwsafe add " line))))
+                 (let ((answer (read-string (concat "sgeps add " line))))
                    (process-send-string proc (concat answer "\n"))))
                (when (string-match "Generate random password\\? \\[y\\]" line)
                  (process-send-string proc "y"))
                (when (string-match "^type .+ length .+ bits of entropy" line)
-                 (let ((answer (read-char-exclusive (concat "pwsafe password: " line))))
+                 (let ((answer (read-char-exclusive (concat "sgeps password: " line))))
                    (process-send-string proc (char-to-string answer))))))
-            ((eq pwsafe-running-command 'edit)
-             ;;(message "  pwsafe-process-filter 'edit: %s" string)
+            ((eq sgeps-running-command 'edit)
+             ;;(message "  sgeps-process-filter 'edit: %s" string)
              (dolist (line (split-string string "\n"))
                ;; name: [hurz]
                (when (string-match "^\\(name\\|group\\|username\\): \\[\\(.*\\)\\]" line)
@@ -208,125 +203,123 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
                (when (string-match "^notes: " line)
                  (process-send-string proc
                                       (let ((notes (read-string "Notes: "
-                                                                (with-current-buffer "*pwsafe-list*" (nth 2 (pwsafe-list-line-info))))))
+                                                                (with-current-buffer "*sgeps-list*" (nth 2 (sgeps-list-line-info))))))
                                         (concat notes "\n"))))
                (when (string-match "^Confirm changing .+ " line)
                  (process-send-string proc "y")))
              )))))
 
-(defun pwsafe-run (cmd &rest args)
-  (with-current-buffer (get-buffer-create "*pwsafe*")
+(defun sgeps-run (cmd &rest args)
+  (with-current-buffer (get-buffer-create "*sgeps*")
     (delete-region (point-min) (point-max)))
-  (let ((process (apply 'start-process "pwsafe" "*pwsafe*" "pwsafe" args)))
-    (setq pwsafe-running-command cmd)
-    (setq pwsafe-number-of-passwd-retrys 0)
-    (set-process-filter process 'pwsafe-process-filter)
-    (set-process-sentinel process 'pwsafe-process-sentinel)))
+  (let ((process (apply 'start-process "sgeps" "*sgeps*" "sgeps" args)))
+    (setq sgeps-running-command cmd)
+    (setq sgeps-number-of-passwd-retrys 0)
+    (set-process-filter process 'sgeps-process-filter)
+    (set-process-sentinel process 'sgeps-process-sentinel)))
 
-(defun pwsafe-process-sentinel (process event)
+(defun sgeps-process-sentinel (process event)
   (save-excursion
     (set-buffer (process-buffer process))
     (cond ((string= event "finished\n")
-           (cond ((eq pwsafe-running-command 'createdb)
-                  (message "Created pwsafe database %s" (pwsafe-current-database-name)))
-                 ((eq pwsafe-running-command 'list)
-                  (pwsafe-list-passwords))
-                 ((eq pwsafe-running-command 'copy-passwd)
+           (cond ((eq sgeps-running-command 'createdb)
+                  (message "Created sgeps database %s" (sgeps-current-database-name)))
+                 ((eq sgeps-running-command 'list)
+                  (sgeps-list-passwords))
+                 ((eq sgeps-running-command 'copy-passwd)
                   );; do nothing here
-                 ((eq pwsafe-running-command 'copy-user-and-passwd)
+                 ((eq sgeps-running-command 'copy-user-and-passwd)
                   );; do nothing here
-                 ((eq pwsafe-running-command 'delete)
-                  (message "pwsafe delete finished"))
-                 ((eq pwsafe-running-command 'extract)
+                 ((eq sgeps-running-command 'delete)
+                  (message "sgeps delete finished"))
+                 ((eq sgeps-running-command 'extract)
                   );; do nothing here
                  (t
-                  (message "pwsafe process finished")))
-           (setq pwsafe-running-command nil))
+                  (message "sgeps process finished")))
+           (setq sgeps-running-command nil))
           ((string= event "killed\n")
-           (message "pwsafe process killed")
-           (setq pwsafe-running-command nil))
+           (message "sgeps process killed")
+           (setq sgeps-running-command nil))
           ((string= event "terminated\n")
-           (message "pwsafe process terminated")
-           (setq pwsafe-running-command nil))
+           (message "sgeps process terminated")
+           (setq sgeps-running-command nil))
           ((string-match "exited abnormally" event)
            (while (accept-process-output process 0 100))
            ;; find last error message and show it.
            (goto-char (point-max))
-           (message "pwsafe failed: %s" event)
-           (setq pwsafe-running-command nil))
+           (message "sgeps failed: %s" event)
+           (setq sgeps-running-command nil))
           (t
-           (message "pwsafe process had unknown event: %s" event)))))
+           (message "sgeps process had unknown event: %s" event)))))
 
-(defun pwsafe-current-database-name ()
-  (if (eq major-mode 'pwsafe-list-mode)
+(defun sgeps-current-database-name ()
+  (if (eq major-mode 'sgeps-list-mode)
       (save-excursion
         (end-of-line)
         (if (re-search-backward "Database \<\\(.+\\)\>" nil t)
             (match-string-no-properties 1)
-          (expand-file-name pwsafe-primary-database)))
-    (expand-file-name pwsafe-primary-database)))
+          (expand-file-name sgeps-primary-database)))
+    (expand-file-name sgeps-primary-database)))
 
-(defun pwsafe-completing-read (prompt choices &optional predicate require-match initial-input hist def)
-  (funcall (if pwsafe-use-ido-completion 'ido-completing-read 'completing-read)
+(defun sgeps-completing-read (prompt choices &optional predicate require-match initial-input hist def)
+  (funcall (if sgeps-use-ido-completion 'ido-completing-read 'completing-read)
            prompt choices predicate require-match initial-input hist def))
 
-(defun pwsafe-createdb ()
-  "Run pwsafe --createdb"
+(defun sgeps-createdb ()
+  "Run sgeps --createdb"
   (interactive)
-  (let ((database-file-name (pwsafe-current-database-name)))
+  (let ((database-file-name (sgeps-current-database-name)))
     (if (file-exists-p database-file-name)
-        (message "The pwsafe database %s does already exist." database-file-name)
-      (pwsafe-run 'createdb "--createdb" "-f" database-file-name)
-      (message "Created pwsafe database %s" database-file-name))))
+        (message "The sgeps database %s does already exist." database-file-name)
+      (sgeps-run 'createdb "--createdb" "-f" database-file-name)
+      (message "Created sgeps database %s" database-file-name))))
 
 ;;;###autoload
-(defun pwsafe (force)
-  "Major mode to interact with the command line password safe pwsafe.
-Queries the passwords from the password safe and displays them in the buffer *pwsafe-list*.
+(defun sgeps (force)
+  "Major mode to interact with the command line password safe sgeps.
+Queries the passwords from the password safe and displays them in the buffer *sgeps-list*.
 The following keys are defined:
-\\{pwsafe-list-mode-map}"
+\\{sgeps-list-mode-map}"
   (interactive "P")
   (if (and (not force)
-           (not (string= (buffer-name) "*pwsafe-list*"))
-           (get-buffer "*pwsafe-list*"))
-      (pop-to-buffer "*pwsafe-list*")
-    (let ((database-file-name (pwsafe-current-database-name)))
+           (not (string= (buffer-name) "*sgeps-list*"))
+           (get-buffer "*sgeps-list*"))
+      (pop-to-buffer "*sgeps-list*")
+    (let ((database-file-name (sgeps-current-database-name)))
       (if (file-exists-p database-file-name)
-          (if pwsafe-use-long-listing
-              (pwsafe-run 'list "-l" "-f" database-file-name)
-            (pwsafe-run 'list "-f" database-file-name))
-        (when (yes-or-no-p (format "pwsafe database %s does not exist - create it? " database-file-name))
-          (pwsafe-createdb)
-          (with-current-buffer (get-buffer "*pwsafe*")
+          (if sgeps-use-long-listing
+              (sgeps-run 'list "-l" "-f" database-file-name)
+            (sgeps-run 'list "-f" database-file-name))
+        (when (yes-or-no-p (format "sgeps database %s does not exist - create it? " database-file-name))
+          (sgeps-createdb)
+          (with-current-buffer (get-buffer "*sgeps*")
             (delete-region (point-min) (point-max)))
-          (pwsafe-list-passwords))))))
+          (sgeps-list-passwords))))))
 
-(defun pwsafe-insert-password-entry (entry)
+(defun sgeps-insert-password-entry (entry)
   (let ((start-pos (point))
         (prefix-string ""))
-    (when pwsafe-secondary-databases
-      (setq prefix-string "  "))
-    (insert (pwsafe-face-add (format "%s%s" prefix-string (car entry)) 'font-lock-function-name-face))
+    (insert (sgeps-face-add (format "%s%s" prefix-string (car entry)) 'font-lock-function-name-face))
     (when (cadr entry)
       (insert (format " - %s" (cadr entry))))
     (newline)
     (when (nth 2 entry)
       (insert (format "%s  %s\n" prefix-string (nth 2 entry))))
     (setq overlay (make-overlay start-pos (point)))
-    (overlay-put overlay 'pwsafe entry)))
+    (overlay-put overlay 'sgeps entry)))
 
-(defun pwsafe-list-passwords ()
+(defun sgeps-list-passwords ()
   (interactive)
   (let ((pwlist)
-        (database-name (pwsafe-current-database-name))
+        (database-name (sgeps-current-database-name))
         (current-pw)
         (overlay))
-    (with-current-buffer (get-buffer "*pwsafe*")
+    (with-current-buffer (get-buffer "*sgeps*")
       (goto-char (- (point-max) 1))
       (re-search-backward "^$")
       (forward-line 1)
       (while (< (point) (- (point-max) 2))
-        (if pwsafe-use-long-listing
+        (if sgeps-use-long-listing
             (progn
               (when (looking-at "^\\(.+\\)  -  \\(.+\\)")
                 (add-to-list 'pwlist (list (match-string 1) (match-string 2))))
@@ -334,85 +327,83 @@ The following keys are defined:
                 (setcar pwlist (append (car pwlist) (list (match-string 1))))))
           (add-to-list 'pwlist (list (buffer-substring-no-properties (line-beginning-position) (line-end-position)) nil)))
         (forward-line 1)))
-    (pop-to-buffer "*pwsafe-list*")
+    (pop-to-buffer "*sgeps-list*")
     (let ((buffer-read-only nil))
       (delete-region (point-min) (point-max))
-      (when pwsafe-secondary-databases
-        (insert (pwsafe-face-add (format "Database <%s>\n" database-name) 'font-lock-variable-name-face)))
       (unless pwlist
-        (insert "Empty pwsafe database."))
+        (insert "Empty sgeps database."))
       ;; e contains: bmk-full-name, user-name, comment
       (dolist (e (nreverse pwlist))
-        (pwsafe-insert-password-entry e)))
+        (sgeps-insert-password-entry e)))
     (goto-char (point-min))
-    (pwsafe-list-mode)))
+    (sgeps-list-mode)))
 
-(defvar pwsafe-list-mode-map () "Keymap used in `pwsafe-list-mode' buffers.")
-(defvar pwsafe-list-select-map () "Subkeymap used in `pwsafe-list-mode' for select and operate commands.")
+(defvar sgeps-list-mode-map () "Keymap used in `sgeps-list-mode' buffers.")
+(defvar sgeps-list-select-map () "Subkeymap used in `sgeps-list-mode' for select and operate commands.")
 
-(when (not pwsafe-list-mode-map)
-  (setq pwsafe-list-mode-map (make-sparse-keymap))
-  (define-key pwsafe-list-mode-map [?q] 'bury-buffer)
-  (define-key pwsafe-list-mode-map [?n] 'pwsafe-next)
-  (define-key pwsafe-list-mode-map [?p] 'pwsafe-previous)
-  (define-key pwsafe-list-mode-map [?j] 'pwsafe-jump)
-  (define-key pwsafe-list-mode-map [?g] 'pwsafe)
-  (define-key pwsafe-list-mode-map [?x] 'pwsafe-clear-passwd-cache)
-  (define-key pwsafe-list-mode-map [?l] 'pwsafe-toggle-use-long-listing)
-  (define-key pwsafe-list-mode-map [?a] 'pwsafe-add-entry)
-  (define-key pwsafe-list-mode-map [?e] 'pwsafe-edit-entry)
-  (define-key pwsafe-list-mode-map [(control ?d)] 'pwsafe-delete-entry)
-  (define-key pwsafe-list-mode-map [?U] 'pwsafe-copy-user-name)
-  (define-key pwsafe-list-mode-map [?P] 'pwsafe-copy-password)
-  (define-key pwsafe-list-mode-map [?B] 'pwsafe-copy-user-name-and-password)
-  (define-key pwsafe-list-mode-map [?I] 'pwsafe-info-current-item))
+(when (not sgeps-list-mode-map)
+  (setq sgeps-list-mode-map (make-sparse-keymap))
+  (define-key sgeps-list-mode-map [?q] 'bury-buffer)
+  (define-key sgeps-list-mode-map [?n] 'sgeps-next)
+  (define-key sgeps-list-mode-map [?p] 'sgeps-previous)
+  (define-key sgeps-list-mode-map [?j] 'sgeps-jump)
+  (define-key sgeps-list-mode-map [?g] 'sgeps)
+  (define-key sgeps-list-mode-map [?x] 'sgeps-clear-passwd-cache)
+  (define-key sgeps-list-mode-map [?l] 'sgeps-toggle-use-long-listing)
+  (define-key sgeps-list-mode-map [?a] 'sgeps-add-entry)
+  (define-key sgeps-list-mode-map [?e] 'sgeps-edit-entry)
+  (define-key sgeps-list-mode-map [(control ?d)] 'sgeps-delete-entry)
+  (define-key sgeps-list-mode-map [?U] 'sgeps-copy-user-name)
+  (define-key sgeps-list-mode-map [?P] 'sgeps-copy-password)
+  (define-key sgeps-list-mode-map [?B] 'sgeps-copy-user-name-and-password)
+  (define-key sgeps-list-mode-map [?I] 'sgeps-info-current-item))
 
-(when (not pwsafe-list-select-map)
-  (setq pwsafe-list-select-map (make-sparse-keymap))
-  (define-key pwsafe-list-select-map (kbd "u") 'pwsafe-select-and-copy-user-name)
-  (define-key pwsafe-list-select-map (kbd "p") 'pwsafe-select-and-copy-password)
-  (define-key pwsafe-list-select-map (kbd "b") 'pwsafe-select-and-copy-user-name-and-password)
-  (define-key pwsafe-list-mode-map (kbd "s") pwsafe-list-select-map))
+(when (not sgeps-list-select-map)
+  (setq sgeps-list-select-map (make-sparse-keymap))
+  (define-key sgeps-list-select-map (kbd "u") 'sgeps-select-and-copy-user-name)
+  (define-key sgeps-list-select-map (kbd "p") 'sgeps-select-and-copy-password)
+  (define-key sgeps-list-select-map (kbd "b") 'sgeps-select-and-copy-user-name-and-password)
+  (define-key sgeps-list-mode-map (kbd "s") sgeps-list-select-map))
 
-(easy-menu-define pwsafe-mode-menu pwsafe-list-mode-map
-"`pwsafe-list-mode' menu"
-                  '("PWsafe"
-                    ["Copy user name, then password" pwsafe-copy-user-name-and-password t]
-                    ["Copy user name" pwsafe-copy-user-name t]
-                    ["Copy password" pwsafe-copy-password t]
-                    ["Add new entry" pwsafe-add-entry t]
-                    ["Edit entry" pwsafe-edit-entry t]
-                    ["Delete entry" pwsafe-delete-entry t]
-                    ["Show comment" pwsafe-info-current-item t]
+(easy-menu-define sgeps-mode-menu sgeps-list-mode-map
+"`sgeps-list-mode' menu"
+                  '("Sgeps"
+                    ["Copy user name, then password" sgeps-copy-user-name-and-password t]
+                    ["Copy user name" sgeps-copy-user-name t]
+                    ["Copy password" sgeps-copy-password t]
+                    ["Add new entry" sgeps-add-entry t]
+                    ["Edit entry" sgeps-edit-entry t]
+                    ["Delete entry" sgeps-delete-entry t]
+                    ["Show comment" sgeps-info-current-item t]
                     "--"
-                    ["Jump to a bookmark" pwsafe-jump t]
-                    ["Clear cached passwd" pwsafe-clear-passwd-cache t]
+                    ["Jump to a bookmark" sgeps-jump t]
+                    ["Clear cached passwd" sgeps-clear-passwd-cache t]
                     ))
 
-(defun pwsafe-list-mode ()
-  "Major Mode to entries from pwsafe."
+(defun sgeps-list-mode ()
+  "Major Mode to entries from sgeps."
   (interactive)
   (kill-all-local-variables)
   (toggle-read-only 1)
   (when (fboundp 'hl-line-mode)
     (hl-line-mode 1))
-  (use-local-map pwsafe-list-mode-map)
-  (setq major-mode 'pwsafe-list-mode)
-  (setq mode-name "pwsafe-list"))
+  (use-local-map sgeps-list-mode-map)
+  (setq major-mode 'sgeps-list-mode)
+  (setq mode-name "sgeps-list"))
 
-(defun pwsafe-overlay-at-point ()
+(defun sgeps-overlay-at-point ()
   (let ((overlay-list nil))
     (dolist (overlay (overlays-at (point)))
-      (when (overlay-get overlay 'pwsafe)
+      (when (overlay-get overlay 'sgeps)
         (add-to-list 'overlay-list overlay)))
     (car (delete nil overlay-list))))
 
-(defun pwsafe-list-line-info ()
-  (let ((overlay (pwsafe-overlay-at-point)))
+(defun sgeps-list-line-info ()
+  (let ((overlay (sgeps-overlay-at-point)))
     (when overlay
-      (overlay-get overlay 'pwsafe))))
+      (overlay-get overlay 'sgeps))))
 
-(defun pwsafe-next ()
+(defun sgeps-next ()
   (interactive)
   (let ((next (next-overlay-change (point))))
     (when (< next (point-max))
@@ -420,91 +411,91 @@ The following keys are defined:
       (beginning-of-line-text)
       t)))
 
-(defun pwsafe-previous ()
+(defun sgeps-previous ()
   (interactive)
   (beginning-of-line)
   (goto-char (previous-overlay-change (point)))
   (beginning-of-line-text))
 
-(defun pwsafe-copy-user-name ()
+(defun sgeps-copy-user-name ()
   (interactive)
-  (let ((info (pwsafe-list-line-info)))
-    (pwsafe-run 'copy-passwd "-u" "-f" (pwsafe-current-database-name) (car info))))
+  (let ((info (sgeps-list-line-info)))
+    (sgeps-run 'copy-passwd "-u" "-f" (sgeps-current-database-name) (car info))))
 
-(defun pwsafe-copy-password ()
+(defun sgeps-copy-password ()
   (interactive)
-  (let ((info (pwsafe-list-line-info)))
-    (pwsafe-run 'copy-passwd "-p" "-f" (pwsafe-current-database-name) (car info))))
+  (let ((info (sgeps-list-line-info)))
+    (sgeps-run 'copy-passwd "-p" "-f" (sgeps-current-database-name) (car info))))
 
-(defun pwsafe-copy-user-name-and-password ()
+(defun sgeps-copy-user-name-and-password ()
   (interactive)
-  (let ((info (pwsafe-list-line-info)))
-    (pwsafe-run 'copy-user-and-passwd "-u" "-p" "-f" (pwsafe-current-database-name) (car info))))
+  (let ((info (sgeps-list-line-info)))
+    (sgeps-run 'copy-user-and-passwd "-u" "-p" "-f" (sgeps-current-database-name) (car info))))
 
 ;;;###autoload
-(defun pwsafe-add-entry (name)
-  (interactive "spwsafe add bookmark name: ")
-  (pwsafe-run 'add "-f" (pwsafe-current-database-name) "--add" name))
+(defun sgeps-add-entry (name)
+  (interactive "ssgeps add bookmark name: ")
+  (sgeps-run 'add "-f" (sgeps-current-database-name) "--add" name))
 
-(defun pwsafe-edit-entry ()
+(defun sgeps-edit-entry ()
   (interactive)
-  (let ((info (pwsafe-list-line-info)))
-    (pwsafe-run 'edit "-f" (pwsafe-current-database-name) "--edit" (car info))))
+  (let ((info (sgeps-list-line-info)))
+    (sgeps-run 'edit "-f" (sgeps-current-database-name) "--edit" (car info))))
 
-(defun pwsafe-delete-entry ()
+(defun sgeps-delete-entry ()
   (interactive)
-  (let ((info (pwsafe-list-line-info)))
-    (when (yes-or-no-p (format "Delete pwsafe entry for %s? " (car info)))
-      (pwsafe-run 'delete "-f" (pwsafe-current-database-name) "--delete" (car info)))))
+  (let ((info (sgeps-list-line-info)))
+    (when (yes-or-no-p (format "Delete sgeps entry for %s? " (car info)))
+      (sgeps-run 'delete "-f" (sgeps-current-database-name) "--delete" (car info)))))
 
-(defun pwsafe-toggle-use-long-listing ()
-  "Toggle listing of the comments for the pwsafe database entries."
+(defun sgeps-toggle-use-long-listing ()
+  "Toggle listing of the comments for the sgeps database entries."
   (interactive)
-  (setq pwsafe-use-long-listing (not pwsafe-use-long-listing))
-  (pwsafe t))
+  (setq sgeps-use-long-listing (not sgeps-use-long-listing))
+  (sgeps t))
 
-(defun pwsafe-select-bookmark-name (prompt)
+(defun sgeps-select-bookmark-name (prompt)
   (save-excursion
-    (unless (get-buffer "*pwsafe-list*")
-      (pwsafe nil))
-    (with-current-buffer "*pwsafe-list*"
+    (unless (get-buffer "*sgeps-list*")
+      (sgeps nil))
+    (with-current-buffer "*sgeps-list*"
       (let ((continue t)
             (names))
         (save-excursion
           (goto-char (point-min))
           (while continue
-            (add-to-list 'names (car (pwsafe-list-line-info)))
-            (setq continue (pwsafe-next)))
-          (pwsafe-completing-read prompt (delete nil (nreverse names))))))))
+            (add-to-list 'names (car (sgeps-list-line-info)))
+            (setq continue (sgeps-next)))
+          (sgeps-completing-read prompt (delete nil (nreverse names))))))))
 
-(defun pwsafe-jump()
+(defun sgeps-jump()
   "Jump to a bookmark location."
   (interactive)
   (let ((continue t)
-        (dest (pwsafe-select-bookmark-name "Select: ")))
+        (dest (sgeps-select-bookmark-name "Select: ")))
     (goto-char (point-min))
     (while continue
-      (setq continue (not (string= (car (pwsafe-list-line-info)) dest)))
+      (setq continue (not (string= (car (sgeps-list-line-info)) dest)))
       (when continue
-        (pwsafe-next)))))
+        (sgeps-next)))))
 
-(defun pwsafe-select-and-copy-password ()
+(defun sgeps-select-and-copy-password ()
   (interactive)
-  (pwsafe-jump)
-  (pwsafe-copy-password))
+  (sgeps-jump)
+  (sgeps-copy-password))
 
-(defun pwsafe-select-and-copy-user-name ()
+(defun sgeps-select-and-copy-user-name ()
   (interactive)
-  (pwsafe-jump)
-  (pwsafe-copy-user-name))
+  (sgeps-jump)
+  (sgeps-copy-user-name))
 
-(defun pwsafe-select-and-copy-user-name-and-password ()
+(defun sgeps-select-and-copy-user-name-and-password ()
   (interactive)
-  (pwsafe-jump)
-  (pwsafe-copy-user-name-and-password))
+  (sgeps-jump)
+  (sgeps-copy-user-name-and-password))
 
-(defun pwsafe-bmk-name-split (bmk-full-name)
-  "Splits a full pwsafe bookmark name in its group and name part."
+(defun sgeps-bmk-name-split (bmk-full-name)
+  "Splits a full sgeps bookmark name in its group and name part."
   (let ((parts (split-string bmk-full-name "\\."))
         (bmk-group-name)
         (bmk-name))
@@ -519,7 +510,7 @@ The following keys are defined:
     (list bmk-group-name bmk-name)))
 
 ;; bmk-group bmk-name login passwd notes
-(defun pwsafe-info-list (bmk-full-name &optional get-user-name get-passwd get-notes)
+(defun sgeps-info-list (bmk-full-name &optional get-user-name get-passwd get-notes)
   (save-excursion
     (let ((args '(extract))
           (bmk-group-name)
@@ -530,16 +521,16 @@ The following keys are defined:
         (add-to-list 'args "-p" t))
       (when get-notes
         (add-to-list 'args "-l" t))
-      (setq args (append args (list "-E" "-f" (pwsafe-current-database-name) bmk-full-name)))
-      (apply 'pwsafe-run args)
-      (while pwsafe-running-command
+      (setq args (append args (list "-E" "-f" (sgeps-current-database-name) bmk-full-name)))
+      (apply 'sgeps-run args)
+      (while sgeps-running-command
         (sit-for 0.1))
-      (setq bmk-group-name (car (pwsafe-bmk-name-split bmk-full-name)))
-      (setq bmk-name (cadr (pwsafe-bmk-name-split bmk-full-name)))
+      (setq bmk-group-name (car (sgeps-bmk-name-split bmk-full-name)))
+      (setq bmk-name (cadr (sgeps-bmk-name-split bmk-full-name)))
       (let ((username)
             (passwd)
             (notes))
-        (with-current-buffer "*pwsafe*"
+        (with-current-buffer "*sgeps*"
           (goto-char (point-min))
           (when (re-search-forward "^username for .+: " nil t)
             (setq username (buffer-substring (point) (line-end-position))))
@@ -547,22 +538,22 @@ The following keys are defined:
             (setq passwd (buffer-substring (point) (line-end-position))))
           (when (re-search-forward "^> " nil t)
             (setq notes (buffer-substring (point) (line-end-position)))))
-        (kill-buffer "*pwsafe*")
+        (kill-buffer "*sgeps*")
         ;;(message "bmk-group: %s bmk-name: %s username: %s passwd: %s notes: %s" bmk-group-name bmk-name username passwd notes)
         (list bmk-group-name bmk-name username passwd notes)))))
-;;pwsafe -E -u -p -l my-entry
+;;sgeps -E -u -p -l my-entry
 ;;Going to print login and password to stdout
-;;WARNING: pwsafe unable to use secure ram (need to be setuid root)
-;;Enter passphrase for /home/srei/.pwsafe.dat:
+;;WARNING: sgeps unable to use secure ram (need to be setuid root)
+;;Enter passphrase for /home/srei/.sgeps.dat:
 ;;username for my-entry: user
 ;;password for my-entry: my-secret-pwd
 ;;> my funny comments
 
-(defun pwsafe-info-current-item ()
+(defun sgeps-info-current-item ()
   (interactive)
-  (let* ((comment (nth 4 (pwsafe-info-list (car (pwsafe-list-line-info)) nil nil t)))
-         (line-info (pwsafe-list-line-info))
-         (overlay (pwsafe-overlay-at-point))
+  (let* ((comment (nth 4 (sgeps-info-list (car (sgeps-list-line-info)) nil nil t)))
+         (line-info (sgeps-list-line-info))
+         (overlay (sgeps-overlay-at-point))
          (o-start (overlay-start overlay))
          (o-end (overlay-end overlay)))
     (message (format "Comment: %s" (or comment "<None>")))
@@ -572,98 +563,15 @@ The following keys are defined:
     (let ((buffer-read-only nil))
       (delete-overlay overlay)
       (delete-region o-start (- o-end 1))
-      (pwsafe-insert-password-entry line-info)
+      (sgeps-insert-password-entry line-info)
       (delete-char 1)
       (goto-char o-start))))
 
-;;(defun pwsafe-passwd-current-item ()
+;;(defun sgeps-passwd-current-item ()
 ;;  (interactive)
-;;  (let ((passwd (nth 3 (pwsafe-info-list (car (pwsafe-list-line-info)) nil t nil))))
+;;  (let ((passwd (nth 3 (sgeps-info-list (car (sgeps-list-line-info)) nil t nil))))
 ;;    (message (format "Passwd: %s" passwd))))
 
+(provide 'sgeps)
 
-(defun pwsafe-read-passwd-select-bookmark-callback (caller passwd-prompt)
-  (pwsafe-select-bookmark-name passwd-prompt))
-
-;; evaluate the following code and do M-: (pwsafe-test-caller)
-;;(defun pwsafe-test-caller ()
-;;  (interactive)
-;;  (read-passwd "test passwd: "))
-;;
-;;(setq pwsafe-feed-read-passwd-rules
-;;  '(("huhu" . "fred") ("pwsafe-test-caller" . pwsafe-read-passwd-select-bookmark-callback)))
-
-(defvar pwsafe-identify-next-read-passwd-caller nil)
-(defun pwsafe-identify-next-read-passwd-caller ()
-  "Advices `read-passwd' in a way that displays the caller of read-passwd.
-This helps to create the `pwsafe-feed-read-passwd-rules'."
-  (interactive)
-  (setq pwsafe-identify-next-read-passwd-caller t)
-  (pwsafe-activate-read-passwd-advice)
-  (message "Please perform the action that will ask for a password, the caller will be copied to the kill-ring."))
-
-(defun pwsafe-identify-read-passwd-caller ()
-  (let ((caller)
-        (caller-prompt))
-    (with-temp-buffer
-      (with-output-to-temp-buffer (buffer-name (current-buffer)) (backtrace))
-      (save-match-data
-        (goto-char (point-min))
-        (re-search-forward "read-passwd(\"\\(.+\\)\")")
-        (setq caller-prompt (match-string 1))
-        (forward-line 1)
-        (while (looking-at "  (")
-          (forward-line 1))
-        (beginning-of-line)
-        (looking-at "  \\(.+\\)(")
-        (setq caller (match-string 1))
-        (when (or pwsafe-verbose-read-passwd-advice pwsafe-identify-next-read-passwd-caller)
-          (message "pwsafe: caller for read-passwd is: %s, prompt: '%s'" caller caller-prompt))))
-    (list caller caller-prompt)))
-
-(defun pwsafe-activate-read-passwd-advice ()
-  (interactive)
-  (when (or pwsafe-feed-read-passwd-rules pwsafe-identify-next-read-passwd-caller)
-    (defadvice read-passwd
-      (around pwsafe-feed-read-passwd activate compile)
-      "Allow to feed read-passwd with data from pwsafe.
-See `pwsafe-feed-read-passwd-rules' for details."
-      (let ((caller)
-            (caller-prompt)
-            (r)
-            (rule)
-            (action))
-        (setq r (pwsafe-identify-read-passwd-caller))
-        (setq caller (car r))
-        (setq caller-prompt (cadr r))
-        (if pwsafe-identify-next-read-passwd-caller
-            (progn
-              (setq pwsafe-identify-next-read-passwd-caller nil)
-              (kill-new caller))
-          (setq rule (assoc caller pwsafe-feed-read-passwd-rules))
-          (unless rule
-            (setq rule (assoc t pwsafe-feed-read-passwd-rules)))
-          (when rule
-            (setq action (cdr rule))
-            ;;(message "rule match: %S, action: %s" rule action)
-            (when (functionp action)
-              (setq action (apply action (list caller caller-prompt))))
-            (cond ((stringp action)
-                   ;;(message "should get pwsafe password for '%s'" action)
-                   (setq ad-return-value (nth 3 (pwsafe-info-list action nil t nil))))))
-          ;;((eq action nil)
-          ;; ad-do-it)))
-          (unless ad-return-value
-            ad-do-it))))))
-
-;;(ad-remove-advice 'read-passwd 'around 'pwsafe-feed-read-passwd)
-;;(ad-deactivate 'read-passwd)
-
-(pwsafe-activate-read-passwd-advice)
-
-(provide 'pwsafe)
-
-;;; arch-tag: 900b1054-5492-4b81-ae06-54a5d48e6aca
-;;; pwsafe.el ends here
-
-
+;;; sgeps.el ends here
