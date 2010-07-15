@@ -36,7 +36,7 @@
 ;; A list of nicknames for your stored passwords is shown.
 
 ;; Important commands:
-;; a: Add a new entry to the sgeps database (see: sgeps-primary-database)
+;; a: Add a new entry to the sgeps database
 
 ;; U: copy the user name for the entry at point
 ;; P: copy the password for the entry at point
@@ -58,10 +58,7 @@
 
 ;;; Code:
 
-(defvar sgeps-primary-database "~/.sgeps.dat" "The primary database used for sgeps")
-
-(when (fboundp 'defvaralias)
-  (defvaralias 'sgeps-database 'sgeps-primary-database)) ;; compatibility alias
+(defvar sgeps-config-file "~/.config/sgeps.conf" "The sgeps configuration file")
 
 (defvar sgeps-use-ido-completion
   (fboundp 'ido-completing-read) "Whether to use ido completion")
@@ -178,15 +175,6 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
           (t
            (message "sgeps process had unknown event: %s" event)))))
 
-(defun sgeps-current-database-name ()
-  (if (eq major-mode 'sgeps-list-mode)
-      (save-excursion
-        (end-of-line)
-        (if (re-search-backward "Database \<\\(.+\\)\>" nil t)
-            (match-string-no-properties 1)
-          (expand-file-name sgeps-primary-database)))
-    (expand-file-name sgeps-primary-database)))
-
 (defun sgeps-completing-read (prompt choices &optional predicate require-match initial-input hist def)
   (funcall (if sgeps-use-ido-completion 'ido-completing-read 'completing-read)
            prompt choices predicate require-match initial-input hist def))
@@ -202,9 +190,8 @@ The following keys are defined:
            (not (string= (buffer-name) "*sgeps-list*"))
            (get-buffer "*sgeps-list*"))
       (pop-to-buffer "*sgeps-list*")
-    (let ((database-file-name (sgeps-current-database-name)))
-      (sgeps-run 'list "-f" database-file-name)
-        )))
+    (sgeps-run 'list "--config" sgeps-config-file)
+    ))
 
 (defun sgeps-insert-password-entry (entry)
   (let ((start-pos (point))
@@ -221,7 +208,6 @@ The following keys are defined:
 (defun sgeps-list-passwords ()
   (interactive)
   (let ((pwlist)
-        (database-name (sgeps-current-database-name))
         (current-pw)
         (overlay))
     (with-current-buffer (get-buffer "*sgeps*")
@@ -321,33 +307,33 @@ The following keys are defined:
 (defun sgeps-copy-user-name ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-passwd "-u" "-f" (sgeps-current-database-name) (car info))))
+    (sgeps-run 'copy-passwd "-u" "--config" sgeps-config-file (car info))))
 
 (defun sgeps-copy-password ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-passwd "-p" "-f" (sgeps-current-database-name) (car info))))
+    (sgeps-run 'copy-passwd "-p" "--config" sgeps-config-file (car info))))
 
 (defun sgeps-copy-user-name-and-password ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'copy-user-and-passwd "-u" "-p" "-f" (sgeps-current-database-name) (car info))))
+    (sgeps-run 'copy-user-and-passwd "-u" "-p" "--config" sgeps-config-file (car info))))
 
 ;;;###autoload
 (defun sgeps-add-entry (name)
   (interactive "ssgeps add bookmark name: ")
-  (sgeps-run 'add "-f" (sgeps-current-database-name) "--add" name))
+  (sgeps-run 'add "--config" sgeps-config-file "--add" name))
 
 (defun sgeps-edit-entry ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
-    (sgeps-run 'edit "-f" (sgeps-current-database-name) "--edit" (car info))))
+    (sgeps-run 'edit "--config" sgeps-config-file "--edit" (car info))))
 
 (defun sgeps-delete-entry ()
   (interactive)
   (let ((info (sgeps-list-line-info)))
     (when (yes-or-no-p (format "Delete sgeps entry for %s? " (car info)))
-      (sgeps-run 'delete "-f" (sgeps-current-database-name) "--delete" (car info)))))
+      (sgeps-run 'delete "--config" sgeps-config-file "--delete" (car info)))))
 
 (defun sgeps-select-bookmark-name (prompt)
   (save-excursion
@@ -416,7 +402,7 @@ The following keys are defined:
         (add-to-list 'args "--password" t))
       (when get-notes
         (add-to-list 'args "-l" t))
-      (setq args (append args (list "-E" "-f" (sgeps-current-database-name) bmk-full-name)))
+      (setq args (append args (list "-E" "--config" sgeps-config-file bmk-full-name)))
       (apply 'sgeps-run args)
       (while sgeps-running-command
         (sit-for 0.1))
