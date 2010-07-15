@@ -33,8 +33,7 @@
 ;; put the following in your .emacs:
 ;; (require 'sgeps)
 ;; Then run M-x sgeps
-;; - if the password database file does not yet exist it will be created now
-;; - otherwise a list of nicknames for your stored passwords is shown
+;; A list of nicknames for your stored passwords is shown.
 
 ;; Important commands:
 ;; a: Add a new entry to the sgeps database (see: sgeps-primary-database)
@@ -151,9 +150,7 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
   (save-excursion
     (set-buffer (process-buffer process))
     (cond ((string= event "finished\n")
-           (cond ((eq sgeps-running-command 'createdb)
-                  (message "Created sgeps database %s" (sgeps-current-database-name)))
-                 ((eq sgeps-running-command 'list)
+           (cond ((eq sgeps-running-command 'list)
                   (sgeps-list-passwords))
                  ((eq sgeps-running-command 'copy-passwd)
                   );; do nothing here
@@ -194,15 +191,6 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
   (funcall (if sgeps-use-ido-completion 'ido-completing-read 'completing-read)
            prompt choices predicate require-match initial-input hist def))
 
-(defun sgeps-createdb ()
-  "Run sgeps --createdb"
-  (interactive)
-  (let ((database-file-name (sgeps-current-database-name)))
-    (if (file-exists-p database-file-name)
-        (message "The sgeps database %s does already exist." database-file-name)
-      (sgeps-run 'createdb "--createdb" "-f" database-file-name)
-      (message "Created sgeps database %s" database-file-name))))
-
 ;;;###autoload
 (defun sgeps (force)
   "Major mode to interact with the command line password safe sgeps.
@@ -215,13 +203,8 @@ The following keys are defined:
            (get-buffer "*sgeps-list*"))
       (pop-to-buffer "*sgeps-list*")
     (let ((database-file-name (sgeps-current-database-name)))
-      (if (file-exists-p database-file-name)
-	  (sgeps-run 'list "-f" database-file-name)
-        (when (yes-or-no-p (format "sgeps database %s does not exist - create it? " database-file-name))
-          (sgeps-createdb)
-          (with-current-buffer (get-buffer "*sgeps*")
-            (delete-region (point-min) (point-max)))
-          (sgeps-list-passwords))))))
+      (sgeps-run 'list "-f" database-file-name)
+        )))
 
 (defun sgeps-insert-password-entry (entry)
   (let ((start-pos (point))
