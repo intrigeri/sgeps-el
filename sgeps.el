@@ -59,6 +59,7 @@
 ;;; Code:
 
 (defvar sgeps-config-file "~/.config/sgeps.conf" "The sgeps configuration file")
+(defvar sgeps-program "/usr/bin/sgeps" "The sgeps program location")
 
 (defvar sgeps-use-ido-completion
   (fboundp 'ido-completing-read) "Whether to use ido completion")
@@ -137,7 +138,7 @@ If HELP is nil and if MENU is non nil, the MENU title is used as HELP."
 (defun sgeps-run (cmd &rest args)
   (with-current-buffer (get-buffer-create "*sgeps*")
     (delete-region (point-min) (point-max)))
-  (let ((process (apply 'start-process "sgeps" "*sgeps*" "sgeps" args)))
+  (let ((process (apply 'start-process "sgeps" "*sgeps*" sgeps-program args)))
     (setq sgeps-running-command cmd)
     (setq sgeps-number-of-passwd-retrys 0)
     (set-process-filter process 'sgeps-process-filter)
