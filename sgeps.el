@@ -400,9 +400,7 @@ The following keys are defined:
         (add-to-list 'args "--login" t))
       (when get-passwd
         (add-to-list 'args "--password" t))
-      (when get-notes
-        (add-to-list 'args "-l" t))
-      (setq args (append args (list "--config" sgeps-config-file bmk-full-name)))
+      (setq args (append args (list "--read" "--config" sgeps-config-file bmk-full-name)))
       (apply 'sgeps-run args)
       (while sgeps-running-command
         (sit-for 0.1))
