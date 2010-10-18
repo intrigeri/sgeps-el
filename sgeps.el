@@ -27,7 +27,7 @@
 ;;; Commentary:
 
 ;; The latest version of sgeps.el can be found at:
-;; FIXME
+;; git://gaffer.ptitcanardnoir.org/sgeps-el.git
 
 ;; Usage:
 ;; put the following in your .emacs:
